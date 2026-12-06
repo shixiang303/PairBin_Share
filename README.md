@@ -92,7 +92,7 @@ python app.py
 
 本项目以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布。
 
-Copyright (C) 2025 <你的名字>
+Copyright (C) 2025 ShiXiang
 
 你可以自由地使用、修改、再分发本项目，但需遵守以下核心义务：
 
