@@ -1,4 +1,4 @@
-# DropRoom
+# PairBin_Share
 
 > 局域网内基于配对号（房间号）的临时文件中转站 —— 一个轻量的 Python 小工具。
 
@@ -10,7 +10,7 @@
 
 ## 📌 这是什么
 
-DropRoom 是一个跑在局域网里的极简文件分享服务。
+PairBin_Share 是一个跑在局域网里的极简文件分享服务。
 
 - 在浏览器里输入一个**配对号（房间号）**，进入对应的"房间"
 - 向房间里**上传 / 下载**文件
@@ -119,7 +119,7 @@ Copyright (C) 2025 ShiXiang
 
 ## English
 
-### DropRoom
+### PairBin_Share
 
 A minimal, room-based temporary file relay for your **trusted local network**.
 
