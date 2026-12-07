@@ -22,13 +22,13 @@ PairBin_Share 是一个跑在局域网里的极简文件分享服务。
 
 ## ⚠️ 安全声明（请先读这段）
 
-> **本项目定位为「可信局域网内」的临时文件中转工具，未实现认证、加密、路径过滤与频率限制。**
+> **本项目定位为「可信局域网内」的临时文件中转工具，未实现账号认证与访问频率限制。**
 >
-> - 配对号即房间名，**任何知道该路径的人都可读写该房间内容**。
-> - 服务本身**不区分用户身份**，不提供访问控制。
-> - 作者**不对**因部署在不可信网络、公网或错误配置导致的文件泄露、丢失、被覆盖承担责任。
+> - 配对号即房间号，**任何知道该路径的人都可读写该房间内容**。
+> - 服务本身**不区分用户身份**，不提供账号权限控制；默认使用本地自签名 HTTPS 加密局域网传输。
+> - 作者**不对**因部署在不可信网络、公网或错误配置导致的文件泄露、丢失承担责任。
 >
-> **请勿将本服务直接暴露到公网。** 如果你确实需要公网访问，请自行在外层叠加反向代理、身份认证、HTTPS 与防火墙规则。
+> **请勿将本服务直接暴露到公网。** 如果你确实需要公网访问，请自行在外层叠加反向代理、身份认证、正式证书与防火墙规则。
 
 使用本项目即表示你已知悉上述风险并自行承担相应后果。
 
@@ -37,8 +37,9 @@ PairBin_Share 是一个跑在局域网里的极简文件分享服务。
 ## ✨ 特性
 
 - 无账号、无数据库，启动即用
-- 用配对号隔离不同的分享空间
-- 浏览器端上传，服务端零配置落盘
+- 用配对号隔离不同的分享空间，房间文件独立存放在 `data/rooms/` 目录
+- 默认开启本地 HTTPS 加密传输（自动生成包含本机局域网 IP 的自签名证书，亦支持传入自定义证书）
+- 浏览器端上传，同名文件自动保留序号不覆盖
 - 空闲房间自动回收，不占存储
 
 ---
@@ -48,17 +49,24 @@ PairBin_Share 是一个跑在局域网里的极简文件分享服务。
 ### 1. 安装依赖
 
 ```bash
-pip install flask
+pip install -r requirements.txt
 ```
+
+> 说明：`cryptography` 用于自动生成包含局域网 IP SAN 的本地 HTTPS 证书；如未安装该库且系统已安装 `openssl` 命令行工具，也会自动回退使用 `openssl` 生成。
 
 ### 2. 目录结构
 
 ```
 PairBin_Share/
-├── app.py
-├── templates/
-│   ├── index.html
-│   └── ShareHost.html
+├── requirements.txt
+├── PairBin_Share/
+│   ├── app.py
+│   ├── ssl_utils.py
+│   └── templates/
+│       ├── index.html
+│       └── ShareHost.html
+└── tests/
+    └── test_app.py
 ```
 
 > 注意：Flask 默认读取的模板目录名为 `templates`（复数）。
@@ -66,25 +74,42 @@ PairBin_Share/
 ### 3. 启动
 
 ```bash
+cd PairBin_Share
 python app.py
 ```
 
-默认监听 `0.0.0.0:80`。若未使用 root 权限或端口被占用，请自行在 `app.py` 末尾修改 `port`。
+默认开启本地 HTTPS 并监听 `0.0.0.0:443`，首次启动会自动在 `PairBin_Share/certs/` 下生成自签名证书（局域网设备首次访问时浏览器提示“不安全/信任自签名证书”，确认继续即可）。
+
+常用启动参数（也支持同名环境变量 `PAIRBIN_PORT`、`PAIRBIN_TTL` 等）：
+
+```bash
+# 非 root 用户或 443 端口被占用时，改用 8443 端口
+python app.py --port 8443
+
+# 使用自定义 HTTPS 证书与私钥
+python app.py --cert /path/to/fullchain.pem --key /path/to/privkey.pem
+
+# 仅使用明文 HTTP（默认监听 80 端口，可配合 --port 指定）
+python app.py --no-https --port 8080
+
+# 自定义房间空闲回收时间（秒，默认 600）
+python app.py --port 8443 --ttl 1800
+```
 
 ### 4. 使用
 
-1. 在同一局域网的设备浏览器打开服务端地址（如 `http://192.168.1.10/`）
-2. 在首页输入一个配对号，进入对应房间
+1. 在同一局域网的设备浏览器打开服务端地址（如 `https://192.168.1.10/` 或 `https://192.168.1.10:8443/`）
+2. 首次访问确认信任本地自签名证书后，在首页输入配对号进入对应房间（`/room/<配对号>`）
 3. 上传文件，或点击列表中的文件名下载
 
 ---
 
 ## 🧩 工作原理（简述）
 
-- 每个配对号对应服务端的一个同名目录
-- 上传的文件保存在该目录下，下载直接由该目录提供
-- 前端每 30 秒发送一次心跳，后端据此判断房间是否仍在使用
-- 长时间无心跳的房间会被后台线程清理
+- 每个配对号对应服务端 `data/rooms/` 下的一个独立子目录，与源码及模板完全隔离
+- 上传的文件经过文件名清洗与路径校验后保存在房间目录中，下载强制以附件形式提供
+- 进入房间、上传、下载以及前端每 30 秒发送的心跳都会刷新房间活跃时间
+- 长时间无活跃记录的房间（默认 600 秒）会被后台线程自动清理
 
 ---
 
@@ -125,16 +150,25 @@ A minimal, room-based temporary file relay for your **trusted local network**.
 
 Enter a room number in the browser, upload and download files, and idle rooms are cleaned up automatically. No accounts, no database, no client app.
 
-> ⚠️ **Security notice**: This project is intended for **trusted LAN use only**. It provides **no authentication, no encryption, no path sanitization and no rate limiting**. Anyone who knows a room path can read and write that room. **Do not expose it to the public internet.** The authors are not responsible for any data leakage or loss caused by misuse or misconfiguration.
+> ⚠️ **Security notice**: This project is intended for **trusted LAN use only**. While room paths and filenames are sanitized and local HTTPS encryption is enabled by default, it still provides **no authentication and no rate limiting**. Anyone who knows a room path can read and write that room. **Do not expose it to the public internet.** The authors are not responsible for any data leakage or loss caused by misuse or misconfiguration.
 
 ### Quick start
 
 ```bash
-pip install flask
+pip install -r requirements.txt
+cd PairBin_Share
 python app.py
 ```
 
-Then open `http://<server-ip>/` from any device on the same LAN.
+By default, local HTTPS is enabled on `0.0.0.0:443` with an auto-generated self-signed certificate (including detected LAN IPs in SAN). Accept the self-signed certificate prompt in your browser, or customize options as needed:
+
+```bash
+python app.py --port 8443        # Use non-privileged port
+python app.py --no-https --port 8080  # Disable HTTPS if needed
+python app.py --cert cert.pem --key key.pem  # Use custom TLS cert
+```
+
+Then open `https://<server-ip>/` from any device on the same LAN.
 
 ### License
 
