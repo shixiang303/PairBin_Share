@@ -54,7 +54,7 @@ pip install flask
 ### 2. 目录结构
 
 ```
-DropRoom/
+PairBin_Share/
 ├── app.py
 ├── templates/
 │   ├── index.html
