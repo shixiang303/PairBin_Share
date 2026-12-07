@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -49,7 +49,7 @@
             justify-content: center;
             align-items: center;
         }
-        #downloaddiv{
+        .downloaddiv{
             border: 2px solid black;
             border-radius: 10px;
             width: 80%;
@@ -69,7 +69,7 @@
 <body>
     <div id="bigbox">
         
-        <form action="/post" method="post" enctype="multipart/form-data">
+        <form method="post" enctype="multipart/form-data">
             <label class="loadtext">上传区域</label>
             <input type="file" name="file" id="fileinput">
             <button type="button" id="button">上传</button>
@@ -77,34 +77,64 @@
     </div>
     <div id="filename">
         <label class="loadtext" id="downloadtext">下载区域</label>
-        {{filename|safe}}
+        {% for file in files %}
+            <a href="{{ url_for('downld', room_id=room_id, filename=file) }}" class="downloaddiv">{{ file }}</a>
+        {% endfor %}
     </div>
     <script>
-        document.getElementById("button").addEventListener("click",async function (e) {
+        const roomId = {{ room_id | tojson }};
+        const uploadBtn = document.getElementById("button");
+        uploadBtn.addEventListener("click", async function (e) {
             e.preventDefault();
-            try{
-                const input = document.getElementById("fileinput");
-                const formData = new FormData();
-                formData.append("file", input.files[0]);     
-                const res = await fetch("/post" + window.location.pathname,{
-                    method:"POST",   
-                    body:formData   
-                })               
-                const returnthings= await res.status
-                location.reload()
-            }catch{
-                alert("出错")
+            const input = document.getElementById("fileinput");
+            if (!input.files || input.files.length === 0) {
+                alert("请先选择文件");
+                return;
             }
-
+            uploadBtn.disabled = true;
+            try {
+                const formData = new FormData();
+                formData.append("file", input.files[0]);
+                const res = await fetch("/post/" + encodeURIComponent(roomId), {
+                    method: "POST",
+                    body: formData
+                });
+                if (!res.ok) {
+                    let message = "上传失败";
+                    try {
+                        const data = await res.json();
+                        if (data && data.error) {
+                            message = data.error;
+                        }
+                    } catch {
+                        // 非 JSON 错误响应时使用默认提示
+                    }
+                    alert(message);
+                    return;
+                }
+                location.reload();
+            } catch {
+                alert("出错");
+            } finally {
+                uploadBtn.disabled = false;
+            }
         });
-        const timer = setInterval(async() =>{
-            try{
-                const res = await fetch("/life" + window.location.pathname,{
-                    method:"POST",   
-                    body:"T=T"   
-                })
-            }catch{
-                alert("Connect Error")
+        let alertedDisconnect = false;
+        const timer = setInterval(async () => {
+            try {
+                const res = await fetch("/life/" + encodeURIComponent(roomId), {
+                    method: "POST",
+                    body: "T=T"
+                });
+                if (!res.ok) {
+                    throw new Error("Heartbeat failed");
+                }
+                alertedDisconnect = false;
+            } catch {
+                if (!alertedDisconnect) {
+                    alertedDisconnect = true;
+                    alert("Connect Error");
+                }
             }
         }, 30000);
     </script>

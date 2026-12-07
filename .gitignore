@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+data/
+certs/
+PairBin_Share/data/
+PairBin_Share/certs/
+*.pem
+*.key
+*.crt
+.pytest_cache/
+.DS_Store
+Thumbs.db

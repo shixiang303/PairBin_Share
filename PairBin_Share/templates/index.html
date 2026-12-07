@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -49,15 +49,26 @@
 <body>
     <h1 id="mainh1">首页</h1>
     <div id="bigbox">
-        <form action="/rtnumber" method="post">
+        <form id="pairForm">
             <input type="number" name="nb" placeholder="请输入配对号" required id="iptnb">
-            <button type="button" id="postbt">提交</button>
+            <button type="submit" id="postbt">提交</button>
         </form>
     </div>
     <script>
-        const btn = document.getElementById("postbt");
-        btn.addEventListener("click", function (e) {
-            window.location.href="/" + document.getElementById('iptnb').value
+        const form = document.getElementById("pairForm");
+        const input = document.getElementById("iptnb");
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            const roomId = input.value.trim();
+            if (!roomId) {
+                alert("请输入配对号");
+                return;
+            }
+            if (!/^[A-Za-z0-9_-]{1,64}$/.test(roomId)) {
+                alert("配对号仅支持 1~64 位字母、数字、下划线或连字符");
+                return;
+            }
+            window.location.href = "/room/" + encodeURIComponent(roomId);
         });
     </script>
 </body>
