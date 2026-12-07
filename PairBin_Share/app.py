@@ -1,4 +1,4 @@
-# DropRoom - LAN temporary file relay
+# PairBin_Share - LAN temporary file relay
 # Copyright (C) 2025 ShiXiang_Ring
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from flask import Flask,send_from_directory,request,jsonify,render_template
